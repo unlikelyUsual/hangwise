@@ -31,7 +31,7 @@ npm run build
 npm start
 ```
 
-The example database URL expects Postgres on port 5432, which is what `docker compose up -d postgres` publishes. Docker was not running on the machine used to build this skeleton. Migrations and seed were executed against a temporary PostgreSQL 14.18 cluster on `127.0.0.1:5433` instead. See [docs/local-setup.md](docs/local-setup.md).
+The example database URL expects Postgres on port 5432, which is what `docker compose up -d hangwise-pg` publishes. Docker was not running on the machine used to build this skeleton. Migrations and seed were executed against a temporary PostgreSQL 14.18 cluster on `127.0.0.1:5433` instead. See [docs/local-setup.md](docs/local-setup.md).
 
 Development auth, demo personas, and sample prices are documented in that same file. The dev secret in `.env.example` is a local placeholder.
 

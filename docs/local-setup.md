@@ -51,7 +51,7 @@ npm run worker
 **Option A — Docker** (Postgres 16 on port 5432), when the Docker daemon is running:
 
 ```bash
-docker compose up -d postgres
+docker compose up -d hangwise-pg
 ```
 
 `apps/api/.env.example` already uses `DATABASE_URL=postgresql://hangwise:hangwise@127.0.0.1:5432/hangwise`. The password is a local default, not a production secret.

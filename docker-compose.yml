@@ -1,7 +1,8 @@
 name: hangwise
 
 services:
-  postgres:
+  hangwise-pg:
+    container_name: hangwise-pg
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: hangwise
