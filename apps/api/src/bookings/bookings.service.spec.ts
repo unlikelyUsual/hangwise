@@ -37,6 +37,14 @@ function harness(platformFeeBps: number | null = null) {
 }
 
 describe("BookingsService", () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: fixedNow });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it("rejects accepting an overlapping request and allows the non-overlapping one", async () => {
     const { service, actor } = harness();
     await expect(service.accept(actor(DemoUserIds.maya), DemoBookingIds.mayaOverlapRequest)).rejects.toMatchObject({
@@ -196,5 +204,29 @@ describe("BookingsService", () => {
       venueArea: "Pathum Wan",
       acknowledgedPublicDatePolicy: true,
     }, "companion-cannot-book")).rejects.toMatchObject({ status: 403 });
+  });
+  it("refuses to complete a booking before its end time and allows it afterward", async () => {
+    const { service, actor } = harness();
+    const slot = slotOn(addDays(bangkokDate(fixedNow), 6), 10, 2);
+    const created = await service.create(
+      actor(DemoUserIds.alex),
+      {
+        companionProfileId: DemoProfileIds.maya,
+        startsAt: slot.startsAt.toISOString(),
+        endsAt: slot.endsAt.toISOString(),
+        venueName: "Lumpini Park",
+        venueArea: "Pathum Wan",
+        acknowledgedPublicDatePolicy: true,
+      },
+      "complete-window-1",
+    );
+    await service.accept(actor(DemoUserIds.maya), created.id);
+    await expect(service.complete(actor(DemoUserIds.maya), created.id)).rejects.toMatchObject({
+      code: "INVALID_TRANSITION",
+      status: 409,
+    });
+    jest.setSystemTime(new Date(slot.endsAt.getTime() + 1_000));
+    const completed = await service.complete(actor(DemoUserIds.maya), created.id);
+    expect(completed.status).toBe("completed");
   });
 });

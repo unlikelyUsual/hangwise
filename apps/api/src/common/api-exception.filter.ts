@@ -28,9 +28,31 @@ export class ApiExceptionFilter implements ExceptionFilter {
       });
       return;
     }
+    const clientStatus = clientErrorStatus(exception);
+    if (clientStatus !== null) {
+      response.status(clientStatus).send({
+        error: {
+          code: clientStatus === 400 ? "VALIDATION" : "HTTP_ERROR",
+          message: clientStatus === 400 ? "Request validation failed." : exceptionMessage(exception),
+          requestId,
+        },
+      });
+      return;
+    }
     this.logger.error(exception instanceof Error ? exception.message : "Unhandled error");
     response.status(500).send({ error: { code: "INTERNAL", message: "Something went wrong.", requestId } });
   }
+}
+
+function clientErrorStatus(exception: unknown): number | null {
+  if (!exception || typeof exception !== "object" || !("statusCode" in exception)) return null;
+  const status = (exception as { statusCode?: unknown }).statusCode;
+  if (typeof status !== "number" || status < 400 || status >= 500) return null;
+  return status;
+}
+
+function exceptionMessage(exception: unknown): string {
+  return exception instanceof Error ? exception.message : "Request failed.";
 }
 
 function validationDetails(payload: unknown): string[] {

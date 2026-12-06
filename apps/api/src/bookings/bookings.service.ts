@@ -216,6 +216,9 @@ export class BookingsService {
     if (booking.status !== "accepted") {
       throw new DomainError("INVALID_TRANSITION", `Cannot complete a booking that is ${booking.status}.`, 409);
     }
+    if (booking.endsAt.getTime() > Date.now()) {
+      throw new DomainError("INVALID_TRANSITION", "A booking can be completed only after its scheduled end time.", 409);
+    }
     const updated = await this.data.transitionBooking(id, { from: "accepted", to: "completed", actorUserId: actor.userId });
     return presentBooking(updated);
   }

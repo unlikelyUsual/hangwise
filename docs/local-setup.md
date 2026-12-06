@@ -17,17 +17,14 @@ Commands below assume the repo root:
 | Android SDK | Command-line tools 15859902, platform android-36, build-tools 36.0.0, platform-tools 37.0.1 (adb), NDK 28.2.13676358. Root: `~/.local/share/android-sdk`. No emulator and no system images. |
 | Xcode | Still absent. `xcode-select` points at Command Line Tools. CocoaPods 1.17.0 is installed from Homebrew and uses Homebrew Ruby 4.0.9. System Ruby remains 2.6.10. |
 
-Stop the temporary database with:
-
-```bash
-/opt/homebrew/opt/postgresql@14/bin/pg_ctl -D /tmp/hangwise-pgdata stop
-```
-
 ## API
+
+`npm start` and `npm run worker` load `apps/api/.env` automatically (via `dotenv`). You do not need to export those variables in the shell. Copy the example first, start Postgres (Docker or the Homebrew alternative below), then point `DATABASE_URL` at that database before migrate, seed, or start.
 
 ```bash
 export PATH="$HOME/.nvm/versions/node/v24.22.2/bin:$PATH"
 cp apps/api/.env.example apps/api/.env
+# Start Postgres and set DATABASE_URL (see below), then:
 npm ci
 npm run db:migrate
 npm run db:seed
@@ -49,20 +46,38 @@ npm run build
 npm run worker
 ```
 
-### Docker Postgres
+### Postgres, Docker or Homebrew
 
-When the Docker daemon is running:
+**Option A — Docker** (Postgres 16 on port 5432), when the Docker daemon is running:
 
 ```bash
 docker compose up -d postgres
 ```
 
-That uses Postgres 16 on port 5432 with user, password, and database `hangwise`. Put that URL in `apps/api/.env`. The password is a local default, not a production secret.
+`apps/api/.env.example` already uses `DATABASE_URL=postgresql://hangwise:hangwise@127.0.0.1:5432/hangwise`. The password is a local default, not a production secret.
 
-The temporary 14.18 cluster used for validation:
+**Option B — temporary Homebrew Postgres 14 on port 5433**, when Docker is not running:
 
 ```bash
+PGB=/opt/homebrew/opt/postgresql@14/bin
+$PGB/initdb -D /tmp/hangwise-pgdata -U postgres --auth=trust -E UTF8
+$PGB/pg_ctl -D /tmp/hangwise-pgdata -o "-p 5433 -c listen_addresses=127.0.0.1 -c unix_socket_directories=/tmp" -l /tmp/hangwise-pg.log -w start
+$PGB/psql -h 127.0.0.1 -p 5433 -U postgres -c "create role hangwise login superuser password 'hangwise'"
+$PGB/psql -h 127.0.0.1 -p 5433 -U postgres -c "create database hangwise owner hangwise"
+```
+
+Then set this in `apps/api/.env`:
+
+```
 DATABASE_URL=postgresql://hangwise:hangwise@127.0.0.1:5433/hangwise
+```
+
+The `hangwise` role is a superuser so Prisma can create the `btree_gist` extension used by the overlap exclusion constraint. This cluster is not a launchd service; its data directory is `/tmp/hangwise-pgdata` and it will disappear on reboot.
+
+Stop the temporary database with:
+
+```bash
+/opt/homebrew/opt/postgresql@14/bin/pg_ctl -D /tmp/hangwise-pgdata stop
 ```
 
 ### Demo auth

@@ -1,9 +1,23 @@
 import { INestApplication, ValidationPipe } from "@nestjs/common";
-import { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { FastifyAdapter, NestFastifyApplication } from "@nestjs/platform-fastify";
+import { errorCodes } from "fastify";
 import { SwaggerModule } from "@nestjs/swagger";
 import { randomUUID } from "crypto";
+import { parseJsonBody } from "./common/json-body";
 import { ENV, type Env } from "./config/env";
 import { buildOpenApiConfig } from "./openapi";
+
+export function createHangwiseFastifyAdapter(): FastifyAdapter {
+  const adapter = new FastifyAdapter({ logger: false });
+  adapter.useBodyParser("application/json", false, undefined, (_request, body, done) => {
+    try {
+      done(null, parseJsonBody(body as string | Buffer));
+    } catch {
+      done(new errorCodes.FST_ERR_CTP_INVALID_JSON_BODY(), undefined);
+    }
+  });
+  return adapter;
+}
 
 export function applyHttpDefaults(app: NestFastifyApplication): void {
   const env = app.get<Env>(ENV);

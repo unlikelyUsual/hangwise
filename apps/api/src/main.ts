@@ -1,12 +1,13 @@
+import "./load-env";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
-import { FastifyAdapter, NestFastifyApplication } from "@nestjs/platform-fastify";
+import { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { AppModule } from "./app.module";
-import { applyHttpDefaults, mountOpenApi } from "./configure-app";
+import { applyHttpDefaults, createHangwiseFastifyAdapter, mountOpenApi } from "./configure-app";
 import { ENV, type Env } from "./config/env";
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter({ logger: false }), {
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, createHangwiseFastifyAdapter(), {
     logger: ["error", "warn", "log"],
   });
   applyHttpDefaults(app);
