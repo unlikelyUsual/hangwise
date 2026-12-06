@@ -1,4 +1,4 @@
-name: api
+name: ci
 
 on:
   push:
@@ -14,6 +14,8 @@ jobs:
       DEV_AUTH_SECRET: hangwise-dev-secret
       NODE_ENV: test
       HANGWISE_REPOSITORY: prisma
+      PAYMENTS_MODE: disabled
+      VERIFICATION_MODE: unavailable
     services:
       postgres:
         image: postgres:16-alpine
@@ -37,7 +39,26 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run lint
-      - run: npm test
+      # Schema and seed must exist before npm test: the e2e suite hits Postgres
+      # when HANGWISE_REPOSITORY=prisma, and the later integration tests need
+      # the exclusion constraints (including btree_gist) already applied.
       - run: npm run db:migrate
       - run: npm run db:seed
+      - run: npm test
       - run: npm run test:integration
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
