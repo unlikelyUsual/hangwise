@@ -1,44 +1,121 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hangwise/domain/format.dart';
 import 'package:hangwise/domain/models.dart';
+import 'package:hangwise/features/discover/swipe_deck.dart';
 import 'package:hangwise/state/providers.dart';
 import 'package:hangwise/theme/hangwise_theme.dart';
 import 'package:hangwise/widgets/async_page.dart';
 
-class DiscoverScreen extends ConsumerWidget {
+class DiscoverScreen extends ConsumerStatefulWidget {
   const DiscoverScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DiscoverScreen> createState() => _DiscoverScreenState();
+}
+
+class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
+  final GlobalKey<SwipeDeckState> _deck = GlobalKey<SwipeDeckState>();
+
+  void _refresh() {
+    ref.read(deckSeenProvider.notifier).reset();
+    ref.invalidate(companionsProvider);
+  }
+
+  void _onSwiped(Companion companion, SwipeDirection direction) {
+    ref.read(deckSeenProvider.notifier).add(companion.id);
+    if (direction == SwipeDirection.right) {
+      context.push('/companions/${companion.id}/request');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final companions = ref.watch(companionsProvider);
+    final seen = ref.watch(deckSeenProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-          child: Text('Hangwise', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text('Hangwise',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800)),
         ),
         const Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
-          child: Text('Paid time for a public hangout. Not a sexual service and not a romance.'),
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text(
+              'Paid time for a public hangout. Not a sexual service and not a romance.',
+              style: TextStyle(fontSize: 12)),
         ),
         Expanded(
           child: AsyncPage<List<Companion>>(
             value: companions,
             onRetry: () => ref.invalidate(companionsProvider),
-            isEmpty: (rows) => rows.isEmpty,
-            empty: const Center(child: Text('No companions are listed. Seed the demo database to see fictional profiles.')),
-            data: (rows) => RefreshIndicator(
-              onRefresh: () async => ref.invalidate(companionsProvider),
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                itemCount: rows.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
-                itemBuilder: (context, index) => CompanionCard(companion: rows[index]),
-              ),
-            ),
+            data: (rows) {
+              final remaining =
+                  rows.where((row) => !seen.contains(row.id)).toList();
+              if (remaining.isEmpty) {
+                return _EmptyDeck(
+                    onRefresh: _refresh, hadCompanions: rows.isNotEmpty);
+              }
+              return Column(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: SwipeDeck(
+                        key: _deck,
+                        companions: remaining,
+                        onSwiped: _onSwiped,
+                        onInfo: (companion) =>
+                            context.push('/companions/${companion.id}'),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _RoundButton(
+                          key: const Key('pass-button'),
+                          tooltip: 'Pass',
+                          icon: Icons.close,
+                          color: const Color(0xFFE5484D),
+                          size: 60,
+                          onPressed: () =>
+                              _deck.currentState?.swipe(SwipeDirection.left),
+                        ),
+                        const SizedBox(width: 20),
+                        _RoundButton(
+                          key: const Key('info-button'),
+                          tooltip: 'View profile',
+                          icon: Icons.info_outline,
+                          color: const Color(0xFF3B82F6),
+                          size: 46,
+                          onPressed: () =>
+                              context.push('/companions/${remaining.first.id}'),
+                        ),
+                        const SizedBox(width: 20),
+                        _RoundButton(
+                          key: const Key('request-button'),
+                          tooltip: 'Request a date',
+                          icon: Icons.calendar_month,
+                          color: hangwiseTeal,
+                          size: 60,
+                          filled: true,
+                          onPressed: () =>
+                              _deck.currentState?.swipe(SwipeDirection.right),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -46,47 +123,89 @@ class DiscoverScreen extends ConsumerWidget {
   }
 }
 
-class CompanionCard extends StatelessWidget {
-  const CompanionCard({super.key, required this.companion});
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.size,
+    required this.onPressed,
+    this.filled = false,
+  });
 
-  final Companion companion;
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final double size;
+  final bool filled;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => context.go('/companions/${companion.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: hangwiseTeal,
-                child: Text(companion.initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(companion.publicName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    Text('${companion.ageYears} · age not verified · ${companion.area}'),
-                    const SizedBox(height: 4),
-                    Text(companion.headline),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${formatMinor(companion.hourlyRateMinor, companion.currency)} / hour · ${companion.languages.join(', ')}',
-                      style: const TextStyle(color: hangwiseTeal, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: filled ? color : Colors.white,
+        shape: CircleBorder(side: BorderSide(color: color, width: 2)),
+        elevation: 3,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(icon,
+                color: filled ? Colors.white : color, size: size * 0.5),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyDeck extends StatelessWidget {
+  const _EmptyDeck({required this.onRefresh, required this.hadCompanions});
+
+  final VoidCallback onRefresh;
+  final bool hadCompanions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.explore_outlined, size: 56, color: hangwiseTeal),
+            const SizedBox(height: 12),
+            Text(
+              hadCompanions
+                  ? "You're all caught up"
+                  : 'No companions are listed',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hadCompanions
+                  ? 'You have seen every demo profile for now. Refresh to go through them again.'
+                  : 'Seed the demo database to see fictional profiles, then refresh.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              key: const Key('refresh-button'),
+              style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Refresh'),
+            ),
+          ],
         ),
       ),
     );

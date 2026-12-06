@@ -23,6 +23,7 @@ class Companion {
     required this.currency,
     required this.languages,
     required this.boundaries,
+    this.photoUrls = const [],
   });
 
   final String id;
@@ -39,6 +40,7 @@ class Companion {
   final String currency;
   final List<String> languages;
   final String boundaries;
+  final List<String> photoUrls;
 
   String get initials {
     final parts = publicName.split(' ').where((part) => part.isNotEmpty).take(2);
@@ -61,6 +63,7 @@ class Companion {
       currency: json['currency'] as String,
       languages: (json['languages'] as List).map((item) => item.toString()).toList(),
       boundaries: json['boundaries'] as String,
+      photoUrls: (json['photoUrls'] as List?)?.map((item) => item.toString()).toList() ?? const [],
     );
   }
 }

@@ -34,6 +34,18 @@ final companionsProvider = FutureProvider<List<Companion>>((ref) {
   return ref.watch(apiClientProvider).listCompanions();
 });
 
+/// Companion ids the user has already swiped on in the Discover deck.
+class DeckSeenController extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void add(String id) => state = {...state, id};
+
+  void reset() => state = const {};
+}
+
+final deckSeenProvider = NotifierProvider<DeckSeenController, Set<String>>(DeckSeenController.new);
+
 final bookingsProvider = FutureProvider<List<Booking>>((ref) {
   return ref.watch(apiClientProvider).listBookings();
 });
