@@ -2,21 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hangwise/features/account/account_screen.dart';
+import 'package:hangwise/features/account/my_hours_screen.dart';
 import 'package:hangwise/features/bookings/booking_request_screen.dart';
 import 'package:hangwise/features/bookings/bookings_screen.dart';
 import 'package:hangwise/features/companions/companion_screen.dart';
+import 'package:hangwise/demo/personas.dart';
+import 'package:hangwise/features/admin/admin_screen.dart';
+import 'package:hangwise/features/auth/sign_in_screen.dart';
 import 'package:hangwise/features/discover/discover_screen.dart';
+import 'package:hangwise/state/providers.dart';
 import 'package:hangwise/features/messages/messages_screen.dart';
 import 'package:hangwise/features/safety/safety_screen.dart';
+import 'package:hangwise/widgets/acting_as_banner.dart';
 import 'package:hangwise/widgets/demo_banner.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  late final GoRouter router;
+  // Sign-in and sign-out change the redirect decision, so re-run it.
+  ref.listen<DemoPersona?>(personaProvider, (_, __) => router.refresh());
+  ref.listen<DemoPersona?>(adminSessionProvider, (_, __) => router.refresh());
+  router = GoRouter(
     initialLocation: '/discover',
+    redirect: (context, state) {
+      final persona = ref.read(personaProvider);
+      final admin = ref.read(adminSessionProvider);
+      final path = state.uri.path;
+      if (persona == null) return path == '/sign-in' ? null : '/sign-in';
+      // After sign-in, an admin lands on the act-as screen and everyone else on Discover.
+      if (path == '/sign-in') return admin != null && persona.id == admin.id ? '/admin' : '/discover';
+      // Only an admin session may open the act-as screen.
+      if (path == '/admin' && admin == null) return '/discover';
+      return null;
+    },
     routes: [
+      GoRoute(path: '/sign-in', builder: (context, state) => const SignInScreen()),
       ShellRoute(
         builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
         routes: [
+          GoRoute(path: '/admin', builder: (context, state) => const AdminScreen()),
           GoRoute(path: '/discover', builder: (context, state) => const DiscoverScreen()),
           GoRoute(
             path: '/companions/:id',
@@ -39,11 +62,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => ThreadScreen(conversationId: state.pathParameters['id']!),
           ),
           GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
+          GoRoute(path: '/my-hours', builder: (context, state) => const MyHoursScreen()),
           GoRoute(path: '/safety', builder: (context, state) => const SafetyScreen()),
         ],
       ),
     ],
   );
+  return router;
 });
 
 class AppShell extends StatelessWidget {
@@ -55,7 +80,7 @@ class AppShell extends StatelessWidget {
   int get _index {
     if (location.startsWith('/bookings')) return 1;
     if (location.startsWith('/messages')) return 2;
-    if (location.startsWith('/account') || location.startsWith('/safety')) return 3;
+    if (location.startsWith('/account') || location.startsWith('/safety') || location.startsWith('/my-hours')) return 3;
     return 0;
   }
 
@@ -66,6 +91,7 @@ class AppShell extends StatelessWidget {
         child: Column(
           children: [
             const DemoBanner(),
+            const ActingAsBanner(),
             Expanded(child: child),
           ],
         ),

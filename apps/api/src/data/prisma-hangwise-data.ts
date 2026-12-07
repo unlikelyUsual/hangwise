@@ -82,6 +82,18 @@ export class PrismaHangwiseData implements HangwiseData {
     }));
   }
 
+  async replaceAvailability(companionProfileId: string, from: Date, windows: { startsAt: Date; endsAt: Date }[]): Promise<void> {
+    // One transaction: the table has a no-overlap constraint, so the old rows must go before the new ones land.
+    await this.db.$transaction(async (tx) => {
+      await tx.availability.deleteMany({ where: { companionProfileId, endsAt: { gt: from } } });
+      if (windows.length > 0) {
+        await tx.availability.createMany({
+          data: windows.map((window) => ({ companionProfileId, startsAt: window.startsAt, endsAt: window.endsAt })),
+        });
+      }
+    });
+  }
+
   async hasBlock(leftUserId: string, rightUserId: string): Promise<boolean> {
     const block = await this.db.block.findFirst({
       where: {

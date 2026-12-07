@@ -81,6 +81,18 @@ export class MemoryHangwiseData implements HangwiseData {
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   }
 
+  async replaceAvailability(companionProfileId: string, from: Date, windows: { startsAt: Date; endsAt: Date }[]): Promise<void> {
+    for (let index = this.availability.length - 1; index >= 0; index -= 1) {
+      const row = this.availability[index];
+      if (row.companionProfileId === companionProfileId && row.endsAt.getTime() > from.getTime()) {
+        this.availability.splice(index, 1);
+      }
+    }
+    for (const window of windows) {
+      this.availability.push({ id: randomUUID(), companionProfileId, startsAt: window.startsAt, endsAt: window.endsAt });
+    }
+  }
+
   async hasBlock(leftUserId: string, rightUserId: string): Promise<boolean> {
     return this.blocks.some(
       (block) =>

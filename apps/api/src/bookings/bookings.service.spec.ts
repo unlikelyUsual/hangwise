@@ -9,7 +9,7 @@ const env: Env = {
   nodeEnv: "test",
   host: "127.0.0.1",
   port: 0,
-  databaseUrl: "postgresql://hangwise:hangwise@127.0.0.1:5433/hangwise",
+  databaseUrl: "postgresql://hangwise:hangwise@127.0.0.1:5432/hangwise",
   authMode: "development",
   devAuthSecret: "hangwise-dev-secret",
   corsOrigins: [],
@@ -64,7 +64,7 @@ describe("BookingsService", () => {
 
   it("snapshots the listed rate, replays the same idempotency key, and rejects a mismatched retry", async () => {
     const { service, actor, data } = harness();
-    const slot = slotOn(addDays(bangkokDate(fixedNow), 6), 10, 2);
+    const slot = slotOn(addDays(bangkokDate(fixedNow), 6), 11, 2);
     const input = {
       companionProfileId: DemoProfileIds.maya,
       startsAt: slot.startsAt.toISOString(),
@@ -108,7 +108,7 @@ describe("BookingsService", () => {
 
   it("lets two customers request the same slot and accepts only one", async () => {
     const { service, actor } = harness();
-    const slot = slotOn(addDays(bangkokDate(fixedNow), 7), 10, 2);
+    const slot = slotOn(addDays(bangkokDate(fixedNow), 7), 11, 2);
     const body = {
       companionProfileId: DemoProfileIds.lena,
       startsAt: slot.startsAt.toISOString(),
@@ -125,7 +125,7 @@ describe("BookingsService", () => {
 
   it("does not authorize money when a booking is held, and can expire that hold", async () => {
     const { service, actor, data } = harness();
-    const slot = slotOn(addDays(bangkokDate(fixedNow), 6), 10, 2);
+    const slot = slotOn(addDays(bangkokDate(fixedNow), 6), 11, 2);
     const created = await service.create(
       actor(DemoUserIds.alex),
       {
@@ -152,7 +152,7 @@ describe("BookingsService", () => {
   it("rejects requests outside availability, in the past, or from a blocked pair", async () => {
     const { service, actor, data } = harness();
     const alex = actor(DemoUserIds.alex);
-    const outside = slotOn(addDays(bangkokDate(fixedNow), 6), 10, 2);
+    const outside = slotOn(addDays(bangkokDate(fixedNow), 6), 11, 2);
     await expect(
       service.create(
         alex,
@@ -207,7 +207,7 @@ describe("BookingsService", () => {
   });
   it("refuses to complete a booking before its end time and allows it afterward", async () => {
     const { service, actor } = harness();
-    const slot = slotOn(addDays(bangkokDate(fixedNow), 6), 10, 2);
+    const slot = slotOn(addDays(bangkokDate(fixedNow), 6), 11, 2);
     const created = await service.create(
       actor(DemoUserIds.alex),
       {

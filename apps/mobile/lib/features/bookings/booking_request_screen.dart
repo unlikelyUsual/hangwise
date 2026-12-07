@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hangwise/domain/booking_draft.dart';
 import 'package:hangwise/domain/format.dart';
 import 'package:hangwise/domain/models.dart';
+import 'package:hangwise/domain/slots.dart';
 import 'package:hangwise/features/companions/companion_screen.dart';
 import 'package:hangwise/state/providers.dart';
 import 'package:hangwise/widgets/async_page.dart';
@@ -44,7 +45,15 @@ class _BookingRequestScreenState extends ConsumerState<BookingRequestScreen> {
   }
 
   Widget _form(BuildContext context, Companion person, List<AvailabilityWindow> windows) {
-    final upcoming = windows.where((window) => window.endsAt.isAfter(DateTime.now().toUtc())).toList();
+    final now = DateTime.now().toUtc();
+    final days = BookableDays.from(windows, now);
+    final start = _draft.startsAt;
+    final end = _draft.endsAt;
+    final windowStart = _draft.windowStart;
+    final windowEnd = _draft.windowEnd;
+    final chosenWindow = windowStart != null && windowEnd != null
+        ? windows.where((row) => row.startsAt == windowStart && row.endsAt == windowEnd).firstOrNull
+        : null;
     final estimate = _draft.estimateMinor(person.hourlyRateMinor);
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -53,30 +62,48 @@ class _BookingRequestScreenState extends ConsumerState<BookingRequestScreen> {
         const SizedBox(height: 8),
         const Text('Choose a public venue. This request does not start a payment.'),
         const SizedBox(height: 16),
-        if (upcoming.isEmpty) const Text('No upcoming availability was published.'),
-        ...upcoming.take(8).map((window) {
-          final selected = _draft.startsAt != null && !_draft.startsAt!.isBefore(window.startsAt) && _draft.endsAt != null && !_draft.endsAt!.isAfter(window.endsAt);
-          return ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(window.label),
-            trailing: selected ? const Icon(Icons.check) : null,
-            onTap: () => setState(() {
-              _draft = _draft.copyWith(startsAt: window.startsAt, windowEnd: window.endsAt, durationHours: 2);
-            }),
-          );
-        }),
-        const SizedBox(height: 8),
-        const Text('Hours'),
-        Wrap(
-          spacing: 8,
-          children: [1, 2, 3, 4].map((hours) {
-            return ChoiceChip(
-              label: Text('$hours h'),
-              selected: _draft.durationHours == hours,
-              onSelected: (_) => setState(() => _draft = _draft.copyWith(durationHours: hours)),
-            );
-          }).toList(),
-        ),
+        if (days.isEmpty)
+          const Text('No upcoming hours were published.')
+        else ...[
+          OutlinedButton.icon(
+            key: const Key('pick-date'),
+            icon: const Icon(Icons.calendar_month),
+            label: Text(chosenWindow == null ? 'Choose a date' : formatBangkokDay(chosenWindow.startsAt)),
+            onPressed: () => _pickDate(context, days, now, chosenWindow),
+          ),
+          if (chosenWindow != null && start != null && end != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Open ${formatBangkokTime(chosenWindow.startsAt)} to ${formatBangkokTime(chosenWindow.endsAt, endOfRange: true)} (Asia/Bangkok). Pick 1 to 8 hours.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _TimeDropdown(
+                    fieldKey: const Key('start-time'),
+                    label: 'From',
+                    value: start,
+                    options: startOptions(chosenWindow, now),
+                    onChanged: (value) => _changeStart(chosenWindow, value),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _TimeDropdown(
+                    fieldKey: const Key('end-time'),
+                    label: 'To',
+                    value: end,
+                    options: endOptions(chosenWindow, start),
+                    endOfRange: true,
+                    onChanged: (value) => setState(() => _draft = _draft.copyWith(endsAt: value)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
         const SizedBox(height: 12),
         TextField(
           decoration: const InputDecoration(labelText: 'Public venue'),
@@ -113,6 +140,40 @@ class _BookingRequestScreenState extends ConsumerState<BookingRequestScreen> {
     );
   }
 
+  Future<void> _pickDate(BuildContext context, BookableDays days, DateTime now, AvailabilityWindow? current) async {
+    final key = current == null ? null : bangkokDayKey(current.startsAt);
+    final currentDay = key == null ? null : DateTime(key.year, key.month, key.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: currentDay != null && days.isBookable(currentDay) ? currentDay : days.firstDay,
+      firstDate: days.firstDay,
+      lastDate: days.lastDay,
+      selectableDayPredicate: days.isBookable,
+      helpText: 'Choose a date (Bangkok time)',
+    );
+    if (picked == null) return;
+    final window = days.windowOn(picked);
+    if (window == null) return;
+    final options = startOptions(window, now);
+    if (options.isEmpty) return;
+    final start = options.first;
+    final end = defaultEnd(window, start);
+    if (end == null) return;
+    setState(() {
+      _error = null;
+      _draft = _draft.onDay(window, startsAt: start, endsAt: end);
+    });
+  }
+
+  void _changeStart(AvailabilityWindow window, DateTime start) {
+    final keep = _draft.endsAt;
+    final valid = endOptions(window, start);
+    // Keep the chosen end if it still fits, otherwise pick a fresh one.
+    final end = keep != null && valid.contains(keep) ? keep : defaultEnd(window, start);
+    if (end == null) return;
+    setState(() => _draft = _draft.copyWith(startsAt: start, endsAt: end));
+  }
+
   Future<void> _submit(Companion person) async {
     final problem = _draft.validate();
     if (problem != null) {
@@ -140,5 +201,45 @@ class _BookingRequestScreenState extends ConsumerState<BookingRequestScreen> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+}
+
+class _TimeDropdown extends StatelessWidget {
+  const _TimeDropdown({
+    required this.fieldKey,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.endOfRange = false,
+  });
+
+  final Key fieldKey;
+  final String label;
+  final DateTime value;
+  final List<DateTime> options;
+  final bool endOfRange;
+  final ValueChanged<DateTime> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InputDecorator(
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<DateTime>(
+          key: fieldKey,
+          isExpanded: true,
+          isDense: true,
+          value: options.contains(value) ? value : null,
+          items: [
+            for (final option in options)
+              DropdownMenuItem(value: option, child: Text(formatBangkokTime(option, endOfRange: endOfRange))),
+          ],
+          onChanged: (picked) {
+            if (picked != null) onChanged(picked);
+          },
+        ),
+      ),
+    );
   }
 }

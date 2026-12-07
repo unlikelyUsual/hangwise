@@ -10,7 +10,7 @@ Commands below assume the repo root:
 | --- | --- |
 | Node.js | Default `/usr/local/bin/node` is v14.17.3 and is too old. Use nvm Node **24.22.2** (`>=24.9`). |
 | npm | 11.19.1, from that Node install |
-| PostgreSQL | Client and server **14.18** from Homebrew. A temporary cluster was started on `127.0.0.1:5433`, data dir `/tmp/hangwise-pgdata`, trust auth, not a launchd service. |
+| PostgreSQL | Postgres 16 in Docker Compose (`hangwise-pg`) on `127.0.0.1:5432`. A Homebrew Postgres 14.18 temporary cluster was also used during the build, on the same port 5432 (see Option B). |
 | Docker | `docker` exists and Docker.app is installed, but the daemon was not running. Compose was not executed. |
 | Flutter | SDK 3.47.9 (Dart 3.13.7) at `~/.local/share/flutter`. |
 | JDK | Amazon Corretto 17.0.21.0.11 at `~/.local/share/jdks/amazon-corretto-17.jdk`. Temurin’s GitHub download returned HTTP 504, and the Homebrew OpenJDK 17 bottle download was reset, so Corretto was used. SHA-256 checked against `corretto.aws`. The project compiles with Java 17. |
@@ -56,20 +56,20 @@ docker compose up -d hangwise-pg
 
 `apps/api/.env.example` already uses `DATABASE_URL=postgresql://hangwise:hangwise@127.0.0.1:5432/hangwise`. The password is a local default, not a production secret.
 
-**Option B — temporary Homebrew Postgres 14 on port 5433**, when Docker is not running:
+**Option B — temporary Homebrew Postgres 14 on port 5432**, when Docker is not running. Only one server can listen on 5432, so stop the Docker container first if it is running: `docker compose stop hangwise-pg`.
 
 ```bash
 PGB=/opt/homebrew/opt/postgresql@14/bin
 $PGB/initdb -D /tmp/hangwise-pgdata -U postgres --auth=trust -E UTF8
-$PGB/pg_ctl -D /tmp/hangwise-pgdata -o "-p 5433 -c listen_addresses=127.0.0.1 -c unix_socket_directories=/tmp" -l /tmp/hangwise-pg.log -w start
-$PGB/psql -h 127.0.0.1 -p 5433 -U postgres -c "create role hangwise login superuser password 'hangwise'"
-$PGB/psql -h 127.0.0.1 -p 5433 -U postgres -c "create database hangwise owner hangwise"
+$PGB/pg_ctl -D /tmp/hangwise-pgdata -o "-p 5432 -c listen_addresses=127.0.0.1 -c unix_socket_directories=/tmp" -l /tmp/hangwise-pg.log -w start
+$PGB/psql -h 127.0.0.1 -p 5432 -U postgres -c "create role hangwise login superuser password 'hangwise'"
+$PGB/psql -h 127.0.0.1 -p 5432 -U postgres -c "create database hangwise owner hangwise"
 ```
 
 Then set this in `apps/api/.env`:
 
 ```
-DATABASE_URL=postgresql://hangwise:hangwise@127.0.0.1:5433/hangwise
+DATABASE_URL=postgresql://hangwise:hangwise@127.0.0.1:5432/hangwise
 ```
 
 The `hangwise` role is a superuser so Prisma can create the `btree_gist` extension used by the overlap exclusion constraint. This cluster is not a launchd service; its data directory is `/tmp/hangwise-pgdata` and it will disappear on reboot.
@@ -101,6 +101,17 @@ Any other auth mode rejects protected routes. The role comes from the database r
 
 Create booking requests with header `Idempotency-Key` (8–80 letters, numbers, `_`, or `-`).
 
+### Manual testing in the mobile app
+
+The app opens on a sign-in screen. There is no password. Picking a persona sends its id and the dev secret as headers. Companion cards need that sign-in too.
+
+- **As a user:** tap Alex, Priya, or a companion. Account has Sign out.
+- **As admin (tester):** tap "Sign in as admin", then pick any user on "Act as a user". A yellow bar shows who you are acting as. "Back to admin" returns to the picker. Account has "Act as another user".
+
+Acting as a user only changes which demo headers the app sends. The API has no login endpoint and no impersonation of its own.
+
+For `curl` or Swagger, send `X-Hangwise-Dev-User` (a persona id from the table above) and `X-Hangwise-Dev-Secret` yourself.
+
 ### Sample prices
 
 Minor units are satang. 1 THB = 100 satang. This skeleton assumes a 2-digit exponent and only snapshots THB.
@@ -114,7 +125,7 @@ Minor units are satang. 1 THB = 100 satang. This skeleton assumes a 2-digit expo
 
 A two-hour Maya request snapshots 300000. `platformFeeMinor` is null and `feePolicy` is `unknown` unless `PLATFORM_FEE_BPS` is set to an integer from 0 to 10000. There is no default take rate.
 
-Seeded availability is 10:00–18:00 Asia/Bangkok, stored as UTC, for several days around the seed time. Windows are half-open. A booking may start when another ends.
+Seeded availability is 11:00–23:00 Asia/Bangkok (a companion can change their own hours; re-run `npm run db:seed` after pulling this change to reset the demo data), stored as UTC, for several days around the seed time. Windows are half-open. A booking may start when another ends.
 
 ## Mobile build tools
 

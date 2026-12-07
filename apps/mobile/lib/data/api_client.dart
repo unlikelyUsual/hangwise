@@ -10,11 +10,12 @@ class ApiClient {
   ApiClient({required this.config, required this.persona, required http.Client httpClient}) : _http = httpClient;
 
   final AppConfig config;
-  final DemoPersona persona;
+  /// Null when signed out. Authenticated calls fail fast instead of sending empty headers.
+  final DemoPersona? persona;
   final http.Client _http;
 
   Future<List<Companion>> listCompanions() async {
-    final decoded = await _send('GET', '/v1/companions');
+    final decoded = await _send('GET', '/v1/companions', authenticated: true);
     if (decoded is! List) {
       throw ApiException('The companion list was not a list. Demo mode does not substitute sample cards.');
     }
@@ -22,16 +23,31 @@ class ApiClient {
   }
 
   Future<Companion> companion(String id) async {
-    final decoded = await _send('GET', '/v1/companions/$id');
+    final decoded = await _send('GET', '/v1/companions/$id', authenticated: true);
     return Companion.fromJson(asJsonMap(decoded, 'companion'));
   }
 
   Future<List<AvailabilityWindow>> availability(String id) async {
-    final decoded = await _send('GET', '/v1/companions/$id/availability');
+    final decoded = await _send('GET', '/v1/companions/$id/availability', authenticated: true);
     if (decoded is! List) {
       throw ApiException('Availability was unreadable. Demo mode does not invent open hours.');
     }
     return decoded.map((item) => AvailabilityWindow.fromJson(asJsonMap(item, 'availability'))).toList();
+  }
+
+  Future<CompanionHours> myHours() async {
+    final decoded = await _send('GET', '/v1/companions/me/hours', authenticated: true);
+    return CompanionHours.fromJson(asJsonMap(decoded, 'hours'));
+  }
+
+  Future<CompanionHours> setMyHours({required String opensAt, required String closesAt}) async {
+    final decoded = await _send(
+      'PUT',
+      '/v1/companions/me/hours',
+      authenticated: true,
+      body: {'opensAt': opensAt, 'closesAt': closesAt},
+    );
+    return CompanionHours.fromJson(asJsonMap(decoded, 'hours'));
   }
 
   Future<List<Booking>> listBookings() async {
@@ -130,7 +146,11 @@ class ApiClient {
     final headers = <String, String>{'Accept': 'application/json'};
     if (body != null) headers['Content-Type'] = 'application/json';
     if (authenticated) {
-      headers['X-Hangwise-Dev-User'] = persona.id;
+      final current = persona;
+      if (current == null) {
+        throw ApiException('Sign in to see companions and your bookings.', statusCode: 401, code: 'AUTH_REQUIRED');
+      }
+      headers['X-Hangwise-Dev-User'] = current.id;
       headers['X-Hangwise-Dev-Secret'] = config.devSecret;
     }
     if (idempotencyKey != null) headers['Idempotency-Key'] = idempotencyKey;
@@ -139,6 +159,7 @@ class ApiClient {
     try {
       response = await switch (method) {
         'POST' => _http.post(uri, headers: headers, body: jsonEncode(body ?? {})),
+        'PUT' => _http.put(uri, headers: headers, body: jsonEncode(body ?? {})),
         _ => _http.get(uri, headers: headers),
       };
     } on http.ClientException {

@@ -40,8 +40,13 @@ describe("Hangwise API", () => {
     expect(response.headers["x-hangwise-demo"]).toBe("true");
   });
 
-  it("lists fictional companions without authentication", async () => {
-    const response = await request(app.getHttpServer()).get("/v1/companions").expect(200);
+  it("rejects companion discovery without development auth", async () => {
+    const response = await request(app.getHttpServer()).get("/v1/companions").expect(401);
+    expect(response.body.error.code).toBe("AUTH_REQUIRED");
+  });
+
+  it("lists fictional companions for a signed-in demo user", async () => {
+    const response = await request(app.getHttpServer()).get("/v1/companions").set(auth(DemoUserIds.alex)).expect(200);
     expect(response.body).toHaveLength(4);
     expect(response.body.every((companion: { ageVerified: boolean; identityVerified: boolean }) => companion.ageVerified === false && companion.identityVerified === false)).toBe(true);
     expect(response.body.map((companion: { publicName: string }) => companion.publicName)).toContain("Maya Srisai");
@@ -151,6 +156,24 @@ describe("Hangwise API", () => {
       .set("Content-Type", "application/json")
       .send("")
       .expect(201);
+  });
+
+  it("lets a companion read and change their own hours, and refuses customers", async () => {
+    const server = app.getHttpServer();
+    const initial = await request(server).get("/v1/companions/me/hours").set(auth(DemoUserIds.lena)).expect(200);
+    expect(initial.body).toMatchObject({ opensAt: "11:00", closesAt: "23:00", timezone: "Asia/Bangkok" });
+    await request(server).get("/v1/companions/me/hours").set(auth(DemoUserIds.alex)).expect(403);
+    await request(server).put("/v1/companions/me/hours").set(auth(DemoUserIds.alex)).send({ opensAt: "12:00", closesAt: "22:00" }).expect(403);
+    await request(server).put("/v1/companions/me/hours").set(auth(DemoUserIds.lena)).send({ opensAt: "12:10", closesAt: "22:00" }).expect(400);
+    const changed = await request(server)
+      .put("/v1/companions/me/hours")
+      .set(auth(DemoUserIds.lena))
+      .send({ opensAt: "12:00", closesAt: "22:00" })
+      .expect(200);
+    expect(changed.body).toMatchObject({ opensAt: "12:00", closesAt: "22:00", isDefault: false });
+    const windows = await request(server).get(`/v1/companions/${DemoProfileIds.lena}/availability`).set(auth(DemoUserIds.alex)).expect(200);
+    expect(windows.body.length).toBeGreaterThanOrEqual(14);
+    await request(server).put("/v1/companions/me/hours").set(auth(DemoUserIds.lena)).send({ opensAt: "11:00", closesAt: "23:00" }).expect(200);
   });
 
   it("refuses to complete a booking before the scheduled end", async () => {

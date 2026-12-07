@@ -70,6 +70,66 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "devSecret": []
+          },
+          {
+            "devUser": []
+          }
+        ],
+        "tags": [
+          "companions"
+        ]
+      }
+    },
+    "/v1/companions/me/hours": {
+      "get": {
+        "operationId": "CompanionsController_myHours",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "devSecret": []
+          },
+          {
+            "devUser": []
+          }
+        ],
+        "tags": [
+          "companions"
+        ]
+      },
+      "put": {
+        "operationId": "CompanionsController_setMyHours",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetHoursDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "devSecret": []
+          },
+          {
+            "devUser": []
+          }
+        ],
         "tags": [
           "companions"
         ]
@@ -93,6 +153,14 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "devSecret": []
+          },
+          {
+            "devUser": []
+          }
+        ],
         "tags": [
           "companions"
         ]
@@ -116,6 +184,14 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "devSecret": []
+          },
+          {
+            "devUser": []
+          }
+        ],
         "tags": [
           "companions"
         ]
@@ -978,6 +1054,25 @@
       }
     },
     "schemas": {
+      "SetHoursDto": {
+        "type": "object",
+        "properties": {
+          "opensAt": {
+            "type": "string",
+            "example": "11:00",
+            "description": "Daily opening time in Asia/Bangkok, on the hour or half hour."
+          },
+          "closesAt": {
+            "type": "string",
+            "example": "23:00",
+            "description": "Daily closing time in Asia/Bangkok. 24:00 means midnight."
+          }
+        },
+        "required": [
+          "opensAt",
+          "closesAt"
+        ]
+      },
       "CreateBookingDto": {
         "type": "object",
         "properties": {

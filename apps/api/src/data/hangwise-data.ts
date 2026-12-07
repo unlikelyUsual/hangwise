@@ -55,6 +55,8 @@ export interface HangwiseData {
   getCompanion(id: string): Promise<PublicCompanion | null>;
   getCompanionByUserId(userId: string): Promise<PublicCompanion | null>;
   listAvailability(companionProfileId: string): Promise<AvailabilityWindow[]>;
+  /** Replace every window that ends after `from` with `windows`, in one step. Earlier windows stay. */
+  replaceAvailability(companionProfileId: string, from: Date, windows: { startsAt: Date; endsAt: Date }[]): Promise<void>;
   hasBlock(leftUserId: string, rightUserId: string): Promise<boolean>;
   requestBooking(input: RequestedBookingWrite): Promise<BookingRecord>;
   getBooking(id: string): Promise<BookingRecord | null>;

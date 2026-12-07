@@ -16,7 +16,7 @@ Public listing. `status` is `draft`, `listed`, `paused`, or `suspended`. Discove
 
 ## availability
 
-UTC start and end for a companion. Rows cannot overlap for the same companion (`availability_no_overlap`). Seeded blocks are 10:00–18:00 Asia/Bangkok.
+UTC start and end for a companion. Rows cannot overlap for the same companion (`availability_no_overlap`). Seeded blocks are 11:00–23:00 Asia/Bangkok. A companion changes them through `PUT /v1/companions/me/hours`, which replaces the windows for the next 14 days.
 
 ## bookings
 

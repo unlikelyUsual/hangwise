@@ -89,7 +89,8 @@ class BookingDetailScreen extends ConsumerWidget {
     );
   }
 
-  List<Widget> _actions(BuildContext context, WidgetRef ref, Booking booking, DemoPersona persona) {
+  List<Widget> _actions(BuildContext context, WidgetRef ref, Booking booking, DemoPersona? persona) {
+    if (persona == null) return const [];
     final companionSide = persona.role == 'companion' || persona.role == 'admin';
     final buttons = <Widget>[];
     if (companionSide && booking.status == 'requested') {

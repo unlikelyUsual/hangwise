@@ -41,7 +41,7 @@ apps/api/src/worker.ts   one-shot hold expiry, no scheduler installed
 
 ## Auth
 
-`DevAuthGuard` runs only when `AUTH_MODE=development` and the process is `development` or `test`. It compares the shared demo secret in constant time and loads the user. Public routes are health, companion discovery, availability, the safety policy, and the OpenAPI pages. Everything else is 401 when auth is disabled, including if the demo headers are still sent.
+`DevAuthGuard` runs only when `AUTH_MODE=development` and the process is `development` or `test`. It compares the shared demo secret in constant time and loads the user. Public routes are health, the safety policy, and the OpenAPI pages. Companion discovery and availability need demo auth. Everything else is 401 when auth is disabled, including if the demo headers are still sent.
 
 CORS allows only origins listed in `CORS_ORIGINS`. An empty list does not reflect `*`.
 

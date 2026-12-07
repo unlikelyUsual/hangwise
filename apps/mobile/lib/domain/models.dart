@@ -86,6 +86,25 @@ class AvailabilityWindow {
   }
 }
 
+/// A companion's own daily opening hours, "HH:mm" in Asia/Bangkok. Closing may be "24:00".
+class CompanionHours {
+  const CompanionHours({required this.opensAt, required this.closesAt, required this.daysAhead, required this.isDefault});
+
+  final String opensAt;
+  final String closesAt;
+  final int daysAhead;
+  final bool isDefault;
+
+  factory CompanionHours.fromJson(Map<String, dynamic> json) {
+    return CompanionHours(
+      opensAt: json['opensAt'] as String,
+      closesAt: json['closesAt'] as String,
+      daysAhead: json['daysAhead'] as int,
+      isDefault: json['isDefault'] as bool,
+    );
+  }
+}
+
 class PriceSnapshot {
   const PriceSnapshot({
     required this.minor,

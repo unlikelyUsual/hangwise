@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { DEFAULT_CLOSES_MINUTE, DEFAULT_OPENS_MINUTE, windowFromDayStart } from "../domain/hours";
 import { COMPANION_BOUNDARIES } from "../domain/policy";
 import { snapshotPrice } from "../domain/quote";
 import type {
@@ -67,21 +68,18 @@ export function addDays(date: Ymd, days: number): Ymd {
   return { year: utc.getUTCFullYear(), month: utc.getUTCMonth() + 1, day: utc.getUTCDate() };
 }
 
+/** The default published window for one Bangkok day: 11:00 to 23:00. */
 export function bangkokWindow(date: Ymd): { startsAt: Date; endsAt: Date } {
-  const month = String(date.month).padStart(2, "0");
-  const day = String(date.day).padStart(2, "0");
-  return {
-    startsAt: new Date(`${date.year}-${month}-${day}T03:00:00.000Z`),
-    endsAt: new Date(`${date.year}-${month}-${day}T11:00:00.000Z`),
-  };
+  const dayStart = new Date(Date.UTC(date.year, date.month - 1, date.day) - 7 * 60 * 60 * 1000);
+  return windowFromDayStart(dayStart, DEFAULT_OPENS_MINUTE, DEFAULT_CLOSES_MINUTE);
 }
 
 export function slotOn(date: Ymd, startHourBangkok: number, durationHours: number): { startsAt: Date; endsAt: Date } {
   const window = bangkokWindow(date);
-  const startsAt = new Date(window.startsAt.getTime() + (startHourBangkok - 10) * 60 * 60 * 1000);
+  const startsAt = new Date(window.startsAt.getTime() + (startHourBangkok - DEFAULT_OPENS_MINUTE / 60) * 60 * 60 * 1000);
   const endsAt = new Date(startsAt.getTime() + durationHours * 60 * 60 * 1000);
   if (startsAt < window.startsAt || endsAt > window.endsAt) {
-    throw new Error("Demo slot falls outside 10:00-18:00 Asia/Bangkok");
+    throw new Error("Demo slot falls outside 11:00-23:00 Asia/Bangkok");
   }
   return { startsAt, endsAt };
 }
@@ -197,13 +195,13 @@ export function buildDemoDataset(now: Date): DemoDataset {
   };
   const span = (offset: number, hour: number, duration: number) => slotOn(addDays(today, offset), hour, duration);
 
-  const requestedSpan = span(1, 10, 2);
-  const acceptedSpan = span(2, 10, 2);
-  const overlapSpan = span(2, 11, 2);
-  const holdSpan = span(3, 10, 2);
-  const completedSpan = span(-3, 10, 2);
-  const cancelledSpan = span(4, 10, 2);
-  const declinedSpan = span(5, 10, 2);
+  const requestedSpan = span(1, 11, 2);
+  const acceptedSpan = span(2, 11, 2);
+  const overlapSpan = span(2, 12, 2);
+  const holdSpan = span(3, 11, 2);
+  const completedSpan = span(-3, 11, 2);
+  const cancelledSpan = span(4, 11, 2);
+  const declinedSpan = span(5, 11, 2);
 
   const booking = (
     id: string,

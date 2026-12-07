@@ -16,9 +16,6 @@ Validation errors use code `VALIDATION` and a `details` array. Responses include
 | --- | --- | --- |
 | GET | `/health` | `demoMode`, `payments: disabled`, `verification: unavailable`, auth mode, fee policy |
 | GET | `/health/ready` | `SELECT 1`. 503 `NOT_READY` when Postgres is down. Does not include the driver error |
-| GET | `/v1/companions?city=` | Listed profiles. `ageVerified` and `identityVerified` are false |
-| GET | `/v1/companions/:id` | 404 unless listed |
-| GET | `/v1/companions/:id/availability` | Windows labeled in Asia/Bangkok |
 | GET | `/v1/safety/policy` | Product rules for the demo, not a legal opinion |
 
 ## Development auth required
@@ -28,6 +25,11 @@ Headers `X-Hangwise-Dev-User` and `X-Hangwise-Dev-Secret`.
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/v1/me` | Signed-in demo user. No private phone |
+| GET | `/v1/companions?city=` | Listed profiles. `ageVerified` and `identityVerified` are false |
+| GET | `/v1/companions/:id` | 404 unless listed |
+| GET | `/v1/companions/:id/availability` | Windows labeled in Asia/Bangkok |
+| GET | `/v1/companions/me/hours` | Companion only. Own daily opening and closing time (Asia/Bangkok) |
+| PUT | `/v1/companions/me/hours` | Companion only. Body `{opensAt, closesAt}` on the half hour, closing may be `24:00`. Replaces windows for the next 14 days. `409 HOURS_CONFLICT` if an accepted or held booking would fall outside |
 | POST | `/v1/bookings` | Idempotency-Key required. 201 with price snapshot and `paymentAuthorized: false` |
 | GET | `/v1/bookings` | Own rows, or all rows for admin |
 | GET | `/v1/bookings/:id` | 404 when the caller is not a participant |

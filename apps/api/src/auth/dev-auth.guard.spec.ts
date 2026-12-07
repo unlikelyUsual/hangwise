@@ -9,7 +9,7 @@ const env: Env = {
   nodeEnv: "test",
   host: "127.0.0.1",
   port: 0,
-  databaseUrl: "postgresql://hangwise:hangwise@127.0.0.1:5433/hangwise",
+  databaseUrl: "postgresql://hangwise:hangwise@127.0.0.1:5432/hangwise",
   authMode: "development",
   devAuthSecret: "hangwise-dev-secret",
   corsOrigins: [],

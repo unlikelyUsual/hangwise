@@ -1,6 +1,6 @@
 import { Client } from "pg";
 
-const databaseUrl = process.env.DATABASE_URL ?? "postgresql://hangwise:hangwise@127.0.0.1:5433/hangwise";
+const databaseUrl = process.env.DATABASE_URL ?? "postgresql://hangwise:hangwise@127.0.0.1:5432/hangwise";
 
 describe("PostgreSQL booking constraints", () => {
   const client = new Client({ connectionString: databaseUrl });

@@ -12,6 +12,8 @@ class AccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final persona = ref.watch(personaProvider);
+    // The router redirects to sign-in when this is null; render nothing meanwhile.
+    if (persona == null) return const SizedBox.shrink();
     final config = ref.watch(appConfigProvider);
     final health = ref.watch(healthProvider);
     return ListView(
@@ -45,7 +47,29 @@ class AccountScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 16),
+        if (persona.role == 'companion') ...[
+          FilledButton.tonal(
+            key: const Key('my-hours-button'),
+            onPressed: () => context.go('/my-hours'),
+            child: const Text('My hours'),
+          ),
+          const SizedBox(height: 8),
+        ],
         OutlinedButton(onPressed: () => context.go('/safety'), child: const Text('Safety and reports')),
+        if (ref.watch(adminSessionProvider) != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const Key('act-as-button'),
+            onPressed: () => context.go('/admin'),
+            child: const Text('Act as another user'),
+          ),
+        ],
+        const SizedBox(height: 8),
+        OutlinedButton(
+          key: const Key('sign-out-button'),
+          onPressed: () => ref.read(personaProvider.notifier).signOut(),
+          child: const Text('Sign out'),
+        ),
       ],
     );
   }

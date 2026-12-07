@@ -31,7 +31,7 @@ npm run build
 npm start
 ```
 
-The example database URL expects Postgres on port 5432, which is what `docker compose up -d hangwise-pg` publishes. Docker was not running on the machine used to build this skeleton. Migrations and seed were executed against a temporary PostgreSQL 14.18 cluster on `127.0.0.1:5433` instead. See [docs/local-setup.md](docs/local-setup.md).
+The example database URL uses Postgres on port 5432, which is what `docker compose up -d hangwise-pg` publishes. If Docker isn't running, the Homebrew option in [docs/local-setup.md](docs/local-setup.md) also uses port 5432.
 
 Development auth, demo personas, and sample prices are documented in that same file. The dev secret in `.env.example` is a local placeholder.
 
@@ -49,6 +49,7 @@ Android emulator: `http://10.0.2.2:3000`. A physical device needs the computer's
 
 ## More detail
 
+- [TODO](TODO.md)
 - [Local setup and commands](docs/local-setup.md)
 - [What is implemented](docs/implemented-vs-scaffold.md)
 - [API contracts](docs/api-contracts.md)

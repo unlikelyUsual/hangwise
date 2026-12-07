@@ -13,14 +13,48 @@ final httpClientProvider = Provider<http.Client>((ref) {
   return client;
 });
 
-class PersonaController extends Notifier<DemoPersona> {
+/// The signed-in demo persona. Null means signed out: the router sends the
+/// user to the sign-in screen and no API call that needs auth is made.
+class PersonaController extends Notifier<DemoPersona?> {
   @override
-  DemoPersona build() => DemoPersona.alex;
+  DemoPersona? build() => null;
 
-  void select(DemoPersona persona) => state = persona;
+  /// Signing in as the admin persona starts an admin session. That session
+  /// stays while the admin acts as other users, so the app can offer a way back.
+  void select(DemoPersona persona) {
+    if (persona.role == 'admin') ref.read(adminSessionProvider.notifier).start(persona);
+    _switchTo(persona);
+  }
+
+  void signOut() {
+    ref.read(adminSessionProvider.notifier).end();
+    _switchTo(null);
+  }
+
+  /// Companions, bookings, and conversations watch [apiClientProvider], which
+  /// watches this provider, so they reload for the new persona on their own.
+  /// Do not invalidate them here: that would make this provider depend on
+  /// providers that depend on it. Only the swipe deck's seen list needs a reset.
+  void _switchTo(DemoPersona? next) {
+    state = next;
+    ref.read(deckSeenProvider.notifier).reset();
+  }
 }
 
-final personaProvider = NotifierProvider<PersonaController, DemoPersona>(PersonaController.new);
+final personaProvider = NotifierProvider<PersonaController, DemoPersona?>(PersonaController.new);
+
+/// The admin who started this session, or null when the user signed in directly.
+/// While this is set, [personaProvider] may hold a different user the admin is acting as.
+class AdminSessionController extends Notifier<DemoPersona?> {
+  @override
+  DemoPersona? build() => null;
+
+  void start(DemoPersona admin) => state = admin;
+
+  void end() => state = null;
+}
+
+final adminSessionProvider = NotifierProvider<AdminSessionController, DemoPersona?>(AdminSessionController.new);
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   return ApiClient(

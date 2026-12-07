@@ -25,7 +25,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   void _onSwiped(Companion companion, SwipeDirection direction) {
     ref.read(deckSeenProvider.notifier).add(companion.id);
     if (direction == SwipeDirection.right) {
-      context.push('/companions/${companion.id}/request');
+      // A like opens the full profile. The request form is linked from there.
+      context.push('/companions/${companion.id}');
     }
   }
 
@@ -102,7 +103,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                         const SizedBox(width: 20),
                         _RoundButton(
                           key: const Key('request-button'),
-                          tooltip: 'Request a date',
+                          tooltip: 'Like and view profile',
                           icon: Icons.calendar_month,
                           color: hangwiseTeal,
                           size: 60,
