@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 128 128" role="img" aria-label="Hangwise mark">
+  <title>Hangwise mark</title>
+  <g fill="#0E6E67">
+    <circle cx="44.5" cy="42" r="12.5"/>
+    <rect x="29.5" y="57" width="25" height="42" rx="12.5"/>
+    <circle cx="83.5" cy="42" r="12.5"/>
+    <rect x="73.5" y="57" width="25" height="42" rx="12.5"/>
+    <rect x="50" y="74" width="28" height="11" rx="5.5"/>
+  </g>
+</svg>
